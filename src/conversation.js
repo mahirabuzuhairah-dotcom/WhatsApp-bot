@@ -32,3 +32,28 @@ export function extractText(message) {
     null
   );
 }
+
+export function isViewOnce(message) {
+  let content = message;
+
+  for (let depth = 0; depth < 6; depth += 1) {
+    if (
+      content?.viewOnceMessage ||
+      content?.viewOnceMessageV2 ||
+      content?.viewOnceMessageV2Extension
+    ) {
+      return true;
+    }
+    if (content?.ephemeralMessage?.message) {
+      content = content.ephemeralMessage.message;
+    } else {
+      break;
+    }
+  }
+
+  return false;
+}
+
+export function containsLink(text) {
+  return /(?:https?:\/\/|www\.)[^\s]+/i.test(text);
+}

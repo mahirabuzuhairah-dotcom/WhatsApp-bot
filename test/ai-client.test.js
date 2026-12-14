@@ -21,8 +21,8 @@ test("AI client sends chat history to the configured compatible API", async () =
   };
 
   try {
-    const getReply = createAiClient(config);
-    const reply = await getReply([{ role: "user", content: "hello" }]);
+    const client = createAiClient(config);
+    const reply = await client.getReply([{ role: "user", content: "hello" }]);
 
     assert.equal(reply, "hello back");
     assert.equal(request.url, "https://ai.example/v1/chat/completions");
@@ -46,9 +46,49 @@ test("AI client reports provider errors", async () => {
 
   try {
     await assert.rejects(
-      createAiClient(config)([]),
+      createAiClient(config).getReply([]),
       /AI API returned 400: bad request/,
     );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("group link moderation uses visible text only and classifies labels", async () => {
+  const originalFetch = globalThis.fetch;
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url, options };
+    return Response.json({
+      choices: [{ message: { content: "UNHELPFUL_LINK" } }],
+    });
+  };
+
+  try {
+    const result = await createAiClient(config).classifyGroupMessage(
+      "check this https://example.test",
+      true,
+    );
+    const payload = JSON.parse(request.options.body);
+
+    assert.deepEqual(result, { badLanguage: false, unhelpfulLink: true });
+    assert.equal(request.url, "https://ai.example/v1/chat/completions");
+    assert.match(payload.messages[0].content, /never open or visit a link/);
+    assert.equal(payload.messages[1].content, "check this https://example.test");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("image generation accepts base64 image data", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    Response.json({ data: [{ b64_json: Buffer.from("image").toString("base64") }] });
+
+  try {
+    const client = createAiClient({ ...config, imageModel: "image-model" });
+    const image = await client.generateImage("a small cat");
+    assert.equal(image.buffer.toString(), "image");
   } finally {
     globalThis.fetch = originalFetch;
   }

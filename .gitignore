@@ -1,4 +1,6 @@
 node_modules/
 .env
 auth_info/
+data/state.json
+data/state.json.tmp
 npm-debug.log*
